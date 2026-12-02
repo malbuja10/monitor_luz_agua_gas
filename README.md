@@ -13,7 +13,7 @@ medidor ──UDP/TCP──► receivers/*.js ──HTTP local──► public/a
 ## Estructura
 | Ruta | Contenido |
 |---|---|
-| `public/` | DocumentRoot de Apache: páginas, `api/`, `assets/` (Chart.js 4.4.1 incluido en `assets/vendor`) |
+| `public/` | DocumentRoot de Apache: páginas, `api/` (`ingest.php` receptores, `chirpstack.php` LoRaWAN), `assets/` (Chart.js 4.4.1 incluido en `assets/vendor`) |
 | `src/` | `bootstrap.php` (config, BD, utilidades), `auth.php` (sesión, roles, CSRF), `layout.php`, `ingesta.php` |
 | `sql/` | `schema.sql` (tablas), `seed.sql` (medidores de prueba) |
 | `receivers/` | `zy-receiver.js` (energía, TCP), `zy-water-udp.js` (agua, UDP), `ingest-client.js` (cliente para enviar al sitio) |
@@ -80,6 +80,17 @@ php scripts/crear_usuario.php admin admin "Administrador"
 sudo cp deploy/apache-medidores.conf /etc/apache2/sites-available/medidores.conf
 sudo a2enmod ssl headers && sudo a2ensite medidores && sudo systemctl restart apache2
 ```
+
+### Medidores LoRaWAN (ChirpStack)
+Los medidores LoRaWAN no hablan con los receptores Node: llegan por la **integración HTTP de ChirpStack**.
+En ChirpStack: *Applications → (la aplicación) → Integrations → HTTP*:
+- **Payload encoding:** JSON
+- **Event endpoint URL:** `https://dev.minkafab.com:8450/api/chirpstack.php`
+- **Headers:** `X-Ingest-Token` = valor de `chirpstack_token` en `config/config.php` (si no existe, el de `ingest_token`):
+  `sudo php -r '$c=require "/var/www/medidores/config/config.php"; echo $c["chirpstack_token"] ?? $c["ingest_token"], "\n";'`
+
+El medidor se identifica por su DevEUI (campo «ID de dispositivo» en la web). Solo se procesan los eventos `up`.
+La bajada por LoRaWAN aún no está implementada: los comandos para estos medidores quedan en estado *error*.
 
 ### Receptor de agua con ingesta
 Reemplaza al `zy-water-udp.js` actual (mismo decodificador, mismo `.jsonl`, más ingesta y cola de comandos):

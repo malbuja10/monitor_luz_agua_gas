@@ -51,6 +51,9 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
   estado 1 | alarma 1 | batería 2 | RSSI | SNR | FID. Argumento real = 21 B (el manual dice 13).
 - Ejemplo: `0400000034090600 02 01000015082620 00000000 50c30000 00 20 5e01 00 00 00`
   → 0,000 m³, recarga 50,000 m³, válvula abierta, alarma 0x20 (sensor de flujo), batería 3,50 V.
+- LoRaWAN (DN25): mismo protocolo sin ID de 8 B ni RSSI/SNR. Trama real (fPort 10, 25 B):
+  `02 03000015082620 00000000 50c30000 c700 00 20 6301 d80a 00` → nº 20260815000003, 0,000 m³,
+  recarga 50 m³, ? , válvula abierta, alarma 0x20, 3,55 V, ?, ?.
 - Bajada (manual): 02 FID consulta; 04 55/99 FID válvula abrir/cerrar; 05 flujo; 06 ciclo; 0E hora.
   Implementado en `tramaBajada()`; `WATER_DOWNLINK_ID=1` antepone el ID de 8 B.
 
@@ -62,7 +65,9 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
   Mientras `estado_hex`/`alarma_hex` no estén descifrados, la web no los interpreta: el estado del relé mostrado
   es el del último comando de corte confirmado, y no se generan alarmas de energía.
 - Gas: sin medidores ni protocolo todavía (el tipo ya existe en la BD y en la web).
-- LoRaWAN (agua DN25): falta integración con el network server.
+- LoRaWAN (agua DN25): recepción hecha vía integración HTTP de ChirpStack (`public/api/chirpstack.php`,
+  decodificador `src/agua_lora.php`). Falta la bajada (cola de ChirpStack) y confirmar los campos
+  `campo_15_u16` (0x00C7=199) y `campo_21_u16` (0x0AD8=2776, ¿temperatura ×100?).
 
 ## Convenciones
 - PHP sin dependencias; consultas siempre con parámetros (`q()`), salida con `h()`, formularios con `csrf_campo()`.
