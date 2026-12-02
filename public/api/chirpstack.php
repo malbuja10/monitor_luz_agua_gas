@@ -23,8 +23,14 @@ $esperado = (string) (config('chirpstack_token') ?: config('ingest_token'));
 $cab = array_change_key_case(function_exists('getallheaders') ? (getallheaders() ?: []) : [], CASE_LOWER);
 $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? $cab['authorization'] ?? '';
 $tok = $_SERVER['HTTP_X_INGEST_TOKEN'] ?? $cab['x-ingest-token'] ?? preg_replace('/^Bearer\s+/i', '', $auth);
-if ($esperado === '' || $esperado === 'CAMBIAR' || !hash_equals($esperado, (string) $tok)) {
-    cs_log('RECHAZADO token inválido o ausente (revise la cabecera X-Ingest-Token en la integración HTTP)');
+// Tolerar espacios, comillas o saltos de línea copiados junto al valor.
+$tok = trim((string) $tok, " \t\r\n\"'");
+if ($esperado === '' || $esperado === 'CAMBIAR' || !hash_equals($esperado, $tok)) {
+    // Diagnóstico sin revelar el token: nombres de cabeceras recibidas y largo del valor.
+    $comunes = ['host', 'content-length', 'content-type', 'accept', 'accept-encoding', 'user-agent', 'connection'];
+    $recibidas = array_values(array_diff(array_keys($cab), $comunes));
+    cs_log('RECHAZADO token invalido o ausente. Cabeceras recibidas: ' . (implode(', ', $recibidas) ?: 'ninguna extra')
+        . '. Largo del token recibido: ' . strlen($tok) . ', esperado: ' . strlen($esperado));
     json_out(['error' => 'token inválido'], 403);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'usar POST'], 405);
