@@ -10,21 +10,33 @@ require __DIR__ . '/../../src/bootstrap.php';
 require __DIR__ . '/../../src/ingesta.php';
 require __DIR__ . '/../../src/agua_lora.php';
 
+// Cada llamada deja una línea en el registro de errores del sitio (medidores_error.log) para diagnóstico.
+function cs_log(string $msg): void
+{
+    // Sin tildes: Apache escapa los caracteres no ASCII del registro (\xc3\xa1...).
+    $msg = strtr($msg, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n']);
+    error_log('chirpstack: ' . $msg . ' (desde ' . ip_cliente() . ')');
+}
+
 $esperado = (string) (config('chirpstack_token') ?: config('ingest_token'));
 // mod_php no siempre expone Authorization en $_SERVER: se lee también de getallheaders().
 $cab = array_change_key_case(function_exists('getallheaders') ? (getallheaders() ?: []) : [], CASE_LOWER);
 $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? $cab['authorization'] ?? '';
 $tok = $_SERVER['HTTP_X_INGEST_TOKEN'] ?? $cab['x-ingest-token'] ?? preg_replace('/^Bearer\s+/i', '', $auth);
 if ($esperado === '' || $esperado === 'CAMBIAR' || !hash_equals($esperado, (string) $tok)) {
+    cs_log('RECHAZADO token inválido o ausente (revise la cabecera X-Ingest-Token en la integración HTTP)');
     json_out(['error' => 'token inválido'], 403);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['error' => 'usar POST'], 405);
 
 $evento = $_GET['event'] ?? 'up';
-if ($evento !== 'up') json_out(['ok' => true, 'ignorado' => $evento]);
+if ($evento !== 'up') { cs_log("evento '$evento' ignorado"); json_out(['ok' => true, 'ignorado' => $evento]); }
 
 $in = json_decode(file_get_contents('php://input') ?: '', true);
-if (!is_array($in)) json_out(['error' => 'JSON inválido (configure "Payload encoding: JSON")'], 400);
+if (!is_array($in)) {
+    cs_log('RECHAZADO cuerpo no JSON (en la integración HTTP elija "Payload encoding: JSON", no Protobuf)');
+    json_out(['error' => 'JSON inválido (configure "Payload encoding: JSON")'], 400);
+}
 
 // DevEUI: v4 deviceInfo.devEui (hex); v3 devEUI (base64).
 $dev = $in['deviceInfo']['devEui'] ?? null;
@@ -32,7 +44,10 @@ if ($dev === null && isset($in['devEUI'])) {
     $dev = ctype_xdigit($in['devEUI']) ? $in['devEUI'] : bin2hex((string) base64_decode($in['devEUI'], true));
 }
 $data = base64_decode((string) ($in['data'] ?? ''), true);
-if (!$dev || $data === false || $data === '') json_out(['ok' => true, 'ignorado' => 'sin devEui o sin datos']);
+if (!$dev || $data === false || $data === '') {
+    cs_log('up sin devEui o sin datos: ' . substr(json_encode(array_keys($in)), 0, 200));
+    json_out(['ok' => true, 'ignorado' => 'sin devEui o sin datos']);
+}
 
 $r = decodificar_agua_lora($data);
 if ($r === null) json_out(['ok' => true, 'ignorado' => 'payload vacío']);
@@ -62,10 +77,12 @@ try {
     foreach ($res['comandos'] as $c) {
         registrar_envio(['id' => $c['id'], 'error' => 'bajada LoRaWAN aún no implementada']);
     }
+    cs_log("up OK dev=$dev fCnt=" . ($in['fCnt'] ?? '?') . ' payload=' . bin2hex($data) . " medidor_id={$res['medidor_id']}");
     json_out(['ok' => true, 'medidor_id' => $res['medidor_id']]);
 } catch (InvalidArgumentException $e) {
+    cs_log('RECHAZADO ' . $e->getMessage());
     json_out(['error' => $e->getMessage()], 400);
 } catch (Throwable $e) {
-    error_log('chirpstack: ' . $e->getMessage());
+    cs_log('ERROR ' . $e->getMessage());
     json_out(['error' => 'error interno'], 500);
 }
