@@ -54,6 +54,9 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
 - LoRaWAN (DN25): mismo protocolo sin ID de 8 B ni RSSI/SNR. Trama real (fPort 10, 25 B):
   `02 03000015082620 00000000 50c30000 c700 00 20 6301 d80a 00` → nº 20260815000003, 0,000 m³,
   recarga 50 m³, ? , válvula abierta, alarma 0x20, 3,55 V, ?, ?.
+- Variante LoRa sin el campo `?` de 2 B tras la recarga (8E20843201064F85, nº 20250707000001, 23 B):
+  `02 01000007072520 21000000 50c30000 00 20 7d01 f60a 00` → 0,033 m³, abierta, 0x20, 3,81 V, 28,06 °C.
+  El último u16 (2776/2778/2806) se muestra como temperatura ×100 (por confirmar).
 - Bajada (manual): 02 FID consulta; 04 55/99 FID válvula abrir/cerrar; 05 flujo; 06 ciclo; 0E hora.
   Implementado en `tramaBajada()`; `WATER_DOWNLINK_ID=1` antepone el ID de 8 B.
 
@@ -65,8 +68,11 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
   fecha 7 B BCD (ss mm hh DD MM AAAA) | alarma | reserva 2 | CS (suma mod 256) | 16. Unidad 2C=0,01 2D=0,1 2E=1 m³.
 - Ejemplo del manual: `6810000000000000008124 9012002C601300002C000000002C00000000355635370004360030301611111920000000 B8 16`
   → 13,60 m³, 37,3556 m³/h, 36,04 °C, 2019-11-11 16:30:30. Sin checksum válido no se guarda como lectura.
-- Sin batería en la trama. Alarma: se supone bit n-1 = falla n del menú [E] (batería, tubería vacía, flujo inverso,
-  fuera de rango, temperatura, EE, sensor entrada, sensor salida): **confirmar con trama real**.
+- Trama real (E0EDE717030F001D, cada 30 min): `68 10 82240650110423 81 24 901200 2C08020000 2B85200000 2C00000000
+  3500000000 041900 42102002122620 01 0200 46 16` → 2,08 m³, acumulado diario 2,085 m³ (unidad 2B = 0,001 m³,
+  no está en el manual), 0 m³/h, 19,04 °C, 2026-12-02 20:10:42, alarma 01, estado 02 00.
+- Sin batería en la trama. Byte de alarma (01 en campo) y los 2 B siguientes (02 00) sin documentar: **no se generan
+  alarmas** hasta confirmarlos (hipótesis en `PANDA_ALARMAS`: bit n-1 = falla n del menú [E]; o estado CJ/T188).
 - Válvula (bajada, no implementada): `6810AAAAAAAAAAAAAA0404A01700 55|99 CS 16`.
 - Probar tramas: `php scripts/probar_lora.php <hex>` o `--log` (lee las registradas en medidores_error.log).
 
@@ -96,7 +102,8 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
   el resto de bits se muestran como «Alarma GLP bit N». Bajada (válvula) sin confirmar: `tiene_corte = false`.
 - LoRaWAN (agua DN25): recepción hecha vía integración HTTP de ChirpStack (`public/api/chirpstack.php`,
   decodificador `src/agua_lora.php`). Falta la bajada (cola de ChirpStack) y confirmar los campos
-  `campo_15_u16` (0x00C7=199) y `campo_21_u16` (0x0AD8=2776, ¿temperatura ×100?).
+  `campo_15_u16` (0x00C7=199, 0x00A9=169) y que el último u16 sea la temperatura ×100.
+- Panda: significado del byte de alarma (01) y de los 2 B de «reserva» (02 00).
 
 ## Convenciones
 - PHP sin dependencias; consultas siempre con parámetros (`q()`), salida con `h()`, formularios con `csrf_campo()`.

@@ -11,12 +11,16 @@ declare(strict_types=1);
  *
  * Los números BCD van con el byte menos significativo primero.
  * Ejemplo del manual: ...901200 2C60130000 ... -> 13,60 m³.
- * Unidades de volumen: 2C = 0,01 m³, 2D = 0,1 m³, 2E = 1 m³.
+ * Unidades de volumen: 2C = 0,01 m³, 2D = 0,1 m³, 2E = 1 m³ (manual); 2B = 0,001 m³ (visto en campo, por analogía).
  * CS = suma de los bytes desde 68 hasta antes de CS, módulo 256.
  *
- * El byte de alarma no está descrito en el manual. Se supone que el bit n-1 corresponde al código de
- * falla n del menú [E]: 1 batería, 2 tubería vacía, 3 flujo inverso, 4 fuera de rango, 5 temperatura,
- * 6 memoria EE, 7 sensor de entrada, 8 sensor de salida. Hay que confirmarlo con un medidor real.
+ * Trama real (E0EDE717030F001D, dic-2026):
+ *   68 10 82240650110423 81 24 901200 2C08020000 2B85200000 2C00000000 3500000000 041900 42102002122620 01 0200 46 16
+ *   -> 2,08 m³ | 2,085 m³ | inverso 0 | 0 m³/h | 19,04 °C | 2026-12-02 20:10:42 | alarma 01 | 02 00
+ * El byte de alarma (y la "reserva") no están descritos en el manual. En campo vale 01 con reserva 02 00.
+ * Hipótesis por confirmar: bit n-1 = falla n del menú [E] (1 batería, 2 tubería vacía, 3 flujo inverso,
+ * 4 fuera de rango, 5 temperatura, 6 EE, 7 sensor entrada, 8 sensor salida), o estado CJ/T188 (válvula/batería).
+ * Mientras no se confirme NO se generan alarmas: solo se guardan alarma_hex y estado_hex.
  * Válvula, por bajada: 6810AAAAAAAAAAAAAA0404A01700 55|99 CS 16 (abrir|cerrar). Aún no está implementado.
  */
 
@@ -41,7 +45,7 @@ function bcd_le(string $b): ?int
 /** Volumen: byte de unidad + 4 B BCD. */
 function panda_volumen(string $b): ?float
 {
-    $factor = [0x2C => 0.01, 0x2D => 0.1, 0x2E => 1.0][ord($b[0])] ?? null;
+    $factor = [0x2B => 0.001, 0x2C => 0.01, 0x2D => 0.1, 0x2E => 1.0][ord($b[0])] ?? null;
     $n = bcd_le(substr($b, 1, 4));
     return ($factor === null || $n === null) ? null : round($n * $factor, 3);
 }
@@ -83,14 +87,10 @@ function decodificar_panda(string $bin): ?array
                 substr($f, 8, 2), substr($f, 10, 2), substr($f, 12, 2));
         }
     }
+    // Sin generar alarmas hasta confirmar el significado (ver cabecera). PANDA_ALARMAS queda como hipótesis.
     $alarmas = [];
-    if (strlen($datos) >= 34) {
-        $a = ord($datos[33]);
-        $d['alarma_hex'] = sprintf('%02X', $a);
-        foreach (PANDA_ALARMAS as $bit => $nombre) if ($a & (1 << $bit)) $alarmas[] = $nombre;
-        $d['alarmas'] = $alarmas;
-    }
-    if (strlen($datos) > 34) $d['resto_hex'] = bin2hex(substr($datos, 34));
+    if (strlen($datos) >= 34) $d['alarma_hex'] = sprintf('%02X', ord($datos[33]));
+    if (strlen($datos) > 34) $d['estado_hex'] = strtoupper(bin2hex(substr($datos, 34)));
 
     $r = ['evento' => 'lectura', 'datos' => $d, 'raw' => $hex, 'alarmas' => $alarmas];
     if ($acum !== null) $r['valor'] = $acum;

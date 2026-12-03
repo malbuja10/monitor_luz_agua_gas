@@ -10,8 +10,11 @@ declare(strict_types=1);
  *   02 | 03 00 00 15 08 26 20 | 00 00 00 00 | 50 c3 00 00 | c7 00 | 00 | 20 | 63 01 | d8 0a | 00
  *   cmd  nº medidor (BCD inv.)  acumulado     recarga       ?       est. alarm batería  ?       ?
  *   -> nº 20260815000003, 0,000 m³, recarga 50,000 m³, válvula abierta, alarma 0x20, 3,55 V
- * Los campos marcados "?" (0x00C7 = 199 y 0x0AD8 = 2776) aún no están confirmados con Zhongyi:
- * se guardan en crudo en 'datos' (2776 podría ser temperatura en centésimas de °C).
+ * Otra variante (8E20843201064F85, nº 20250707000001), 23 bytes, SIN el campo "?" de 2 B tras la recarga:
+ *   02 | 01 00 00 07 07 25 20 | 21 00 00 00 | 50 c3 00 00 | 00 | 20 | 7d 01 | f6 0a | 00
+ *   -> 0,033 m³, válvula abierta, alarma 0x20, 3,81 V, 28,06 °C
+ * El primer "?" (0x00C7 = 199, 0x00A9 = 169) sigue sin confirmar y se guarda en crudo. El último u16
+ * (2776, 2778, 2806) se toma como temperatura en centésimas de °C (por confirmar con Zhongyi).
  *
  * Devuelve un reporte normalizado para procesar_reporte() (sin tipo/dispositivo_id) o null.
  */
@@ -24,9 +27,10 @@ function decodificar_agua_lora(string $bin): ?array
     $u16 = fn(int $o) => unpack('v', substr($arg, $o, 2))[1];
     $u32 = fn(int $o) => unpack('V', substr($arg, $o, 4))[1];
 
-    if ($cmd === 0x02 && strlen($arg) >= 22) {
-        $estado = ord($arg[17]);
-        $alarma = ord($arg[18]);
+    if ($cmd === 0x02 && strlen($arg) >= 21) {
+        $o = strlen($arg) >= 24 ? 2 : 0; // con / sin el campo de 2 B después de la recarga
+        $estado = ord($arg[15 + $o]);
+        $alarma = ord($arg[16 + $o]);
         $valvula = [0 => 'abierta', 1 => 'cerrada', 3 => 'anormal'][$estado & 0x03] ?? 'desconocido';
         $alarmas = alarmas_agua($alarma);
         if (($estado & 0x04) && !in_array('bateria_baja', $alarmas, true)) $alarmas[] = 'bateria_baja';
@@ -36,14 +40,14 @@ function decodificar_agua_lora(string $bin): ?array
             'acumulado_m3' => $u32(7) / 1000, 'recarga_m3' => $u32(11) / 1000,
             'estado' => ['valvula' => $valvula, 'bateria_baja' => (bool) ($estado & 0x04)],
             'alarma_hex' => sprintf('%02X', $alarma), 'alarmas' => $alarmas,
-            'bateria_v' => $u16(19) / 100,
-            'campo_15_u16' => $u16(15),            // sin confirmar
+            'bateria_v' => $u16(17 + $o) / 100,
         ];
-        if (strlen($arg) >= 23) $datos['campo_21_u16'] = $u16(21); // sin confirmar (¿temperatura ×100?)
-        if (strlen($arg) > 23) $datos['resto_hex'] = bin2hex(substr($arg, 23));
+        if ($o) $datos['campo_15_u16'] = $u16(15); // sin confirmar
+        if (strlen($arg) >= 21 + $o) $datos['temperatura_c'] = unpack('s', substr($arg, 19 + $o, 2))[1] / 100; // por confirmar
+        if (strlen($arg) > 21 + $o) $datos['resto_hex'] = bin2hex(substr($arg, 21 + $o));
         return [
             'evento' => 'lectura', 'numero' => $numero, 'valor' => $u32(7) / 1000, 'corte' => $valvula,
-            'bateria_v' => $u16(19) / 100, 'alarmas' => $alarmas, 'datos' => $datos, 'raw' => $hex,
+            'bateria_v' => $u16(17 + $o) / 100, 'alarmas' => $alarmas, 'datos' => $datos, 'raw' => $hex,
         ];
     }
     if (($cmd === 0x00 || $cmd === 0x01) && strlen($arg) >= 1) {
