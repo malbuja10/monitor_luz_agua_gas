@@ -216,10 +216,14 @@ if ss -ltnH "sport = :$PUERTO" 2>/dev/null | grep -q .; then recargar_apache
 else systemctl restart apache2 2>/dev/null || apache2ctl restart; fi
 ok "Sitio habilitado en el puerto $PUERTO"
 
+# Receptores: energía por TCP 10091; agua y GLP por UDP 10091 (sin la regla UDP, ufw descarta sus tramas).
+PUERTOS_FW="$PUERTO/tcp"
+[ "$RECEPTORES" -eq 1 ] && PUERTOS_FW="$PUERTOS_FW 10091/tcp 10091/udp"
 if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
-  ufw allow "$PUERTO/tcp" >/dev/null && ok "Firewall (ufw): puerto $PUERTO/tcp abierto"
+  for p in $PUERTOS_FW; do ufw allow "$p" >/dev/null; done
+  ok "Firewall (ufw): abiertos ${PUERTOS_FW// /, }"
 else
-  aviso "ufw no está activo: si hay otro firewall (p. ej. el de Hetzner), abra el puerto $PUERTO/tcp."
+  aviso "ufw no está activo: si hay otro firewall (p. ej. el de Hetzner), abra ${PUERTOS_FW// /, }."
 fi
 
 # ---------------------------------------------------------------- comprobaciones

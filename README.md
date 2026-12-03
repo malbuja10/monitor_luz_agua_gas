@@ -24,8 +24,9 @@ medidor ──UDP/TCP──► receivers/*.js ──HTTP local──► public/a
 El sitio se publica en **https://dev.minkafab.com:8450/**, en un VirtualHost propio de Apache
 (`sites-available/medidores.conf`), separado de los demás sitios del servidor (p. ej. el monitoreo de
 dispositivos en el puerto 8445). Usa el certificado de Let's Encrypt de dev.minkafab.com si existe.
-Requisitos previos: Node 18+ con pm2 (ya existentes) y el puerto 8450/tcp abierto en el firewall
-(el script lo abre en `ufw`; si hay firewall de Hetzner, abrirlo allí también).
+Requisitos previos: Node 18+ con pm2 (ya existentes) y los puertos 8450/tcp (web) y, para los receptores,
+10091/tcp (energía) y **10091/udp** (agua y GLP) abiertos en el firewall (el script los abre en `ufw`;
+si hay firewall de Hetzner, abrirlos allí también).
 ```bash
 sudo git clone https://github.com/malbuja10/monitor_luz_agua_gas /var/www/medidores
 cd /var/www/medidores
