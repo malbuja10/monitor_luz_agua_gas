@@ -74,6 +74,10 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
   no está en el manual), 0 m³/h, 19,04 °C, 2026-12-02 20:10:42, alarma 01, estado 02 00.
 - Sin batería en la trama. Byte de alarma (01 en campo) y los 2 B siguientes (02 00) sin documentar: **no se generan
   alarmas** hasta confirmarlos (hipótesis en `PANDA_ALARMAS`: bit n-1 = falla n del menú [E]; o estado CJ/T188).
+- **FF24000000007ADC envía la trama partida en uplinks de 11 B** (DR bajo US915): `6810<dir>8124` | `9012002b…` |
+  … | `00 821800 27102002122620` | `00 0200 CS 16`. `panda_reensamblar()` junta los trozos por DevEUI en la tabla
+  `lora_fragmentos` (fCnt consecutivo; sin fCnt, < 10 min) y decodifica al completar el largo declarado.
+  Si se pierde un trozo, se descarta esa trama. Los trozos intermedios solo actualizan la conexión.
 - Válvula (bajada, no implementada): `6810AAAAAAAAAAAAAA0404A01700 55|99 CS 16`.
 - Probar tramas: `php scripts/probar_lora.php <hex>` o `--log` (lee las registradas en medidores_error.log).
 

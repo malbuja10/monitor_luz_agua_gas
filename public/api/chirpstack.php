@@ -57,8 +57,17 @@ if (!$dev || $data === false || $data === '') {
     json_out(['ok' => true, 'ignorado' => 'sin devEui o sin datos']);
 }
 
+$fcnt = isset($in['fCnt']) ? (int) $in['fCnt'] : null;
+// Panda con DR bajo: la trama 68...16 llega partida en varios uplinks de 11 B.
+[$frag, $frag_dato] = panda_reensamblar((string) $dev, $data, $fcnt);
+if ($frag === 'completa') $data = $frag_dato;
 $panda = es_trama_panda($data);
-$r = $panda ? decodificar_panda($data) : decodificar_agua_lora($data);
+if ($frag === 'parcial') {
+    // Trozo intermedio: solo actualiza la conexión (RSSI, hora) hasta que llegue la trama completa.
+    $r = ['evento' => 'otro', 'datos' => ['fragmento_bytes' => $frag_dato], 'raw' => bin2hex($data)];
+} else {
+    $r = $panda ? decodificar_panda($data) : decodificar_agua_lora($data);
+}
 if ($r === null) json_out(['ok' => true, 'ignorado' => 'payload vacío']);
 
 // Mejor señal entre las pasarelas que recibieron la trama.
@@ -91,7 +100,8 @@ try {
     foreach ($res['comandos'] as $c) {
         registrar_envio(['id' => $c['id'], 'error' => 'bajada LoRaWAN aún no implementada']);
     }
-    cs_log("up OK dev=$dev fCnt=" . ($in['fCnt'] ?? '?') . ' payload=' . bin2hex($data) . " medidor_id={$res['medidor_id']}");
+    $nota = $frag === 'parcial' ? " (trozo, $frag_dato B acumulados)" : ($frag === 'completa' ? ' (reensamblada)' : '');
+    cs_log("up OK dev=$dev fCnt=" . ($in['fCnt'] ?? '?') . ' payload=' . bin2hex($data) . $nota . " medidor_id={$res['medidor_id']}");
     json_out(['ok' => true, 'medidor_id' => $res['medidor_id']]);
 } catch (InvalidArgumentException $e) {
     cs_log('RECHAZADO ' . $e->getMessage());

@@ -78,6 +78,14 @@ CREATE TABLE IF NOT EXISTS comandos (
 );
 CREATE INDEX IF NOT EXISTS comandos_pendientes ON comandos (medidor_id) WHERE estado = 'pendiente';
 
+-- Trozos de tramas LoRaWAN que llegan partidas en varios uplinks (Panda a 11 B por uplink).
+CREATE TABLE IF NOT EXISTS lora_fragmentos (
+  dev_eui     varchar(32) PRIMARY KEY,
+  datos_hex   text        NOT NULL,
+  f_cnt       integer,
+  actualizado timestamptz NOT NULL DEFAULT now()
+);
+
 -- Auditoría de acciones de usuarios (comandos, altas, cambios).
 CREATE TABLE IF NOT EXISTS auditoria (
   id          bigserial PRIMARY KEY,

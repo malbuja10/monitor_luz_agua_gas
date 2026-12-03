@@ -98,3 +98,46 @@ function decodificar_panda(string $bin): ?array
     if (!preg_match('/^(0+|a+)$/i', $direccion)) $r['numero'] = $direccion;
     return $r;
 }
+
+/**
+ * Reensambla tramas Panda que llegan partidas en varios uplinks (con DR bajo en US915 solo caben 11 B):
+ *   68 10 <dir> 81 24 | 90 12 00 2B.. | .. | .. 82 18 00 <fecha> | 00 02 00 CS 16
+ * Un uplink que empieza en 68 sin ser una trama completa inicia el armado; los siguientes se añaden si su
+ * fCnt es consecutivo (o, sin fCnt, si llegan en menos de 10 min). Cuando se completa el largo declarado
+ * se devuelve la trama entera.
+ * Devuelve ['completa', trama] | ['parcial', nº de bytes] | ['no', null] (no es un trozo: decodificar normal).
+ */
+function panda_reensamblar(string $dev, string $bin, ?int $fcnt): array
+{
+    $dev = strtoupper($dev);
+    if ($bin !== '' && ord($bin[0]) === 0x68 && !panda_completa($bin)) {
+        q('INSERT INTO lora_fragmentos (dev_eui, datos_hex, f_cnt, actualizado) VALUES (?, ?, ?, now())
+           ON CONFLICT (dev_eui) DO UPDATE SET datos_hex = EXCLUDED.datos_hex, f_cnt = EXCLUDED.f_cnt, actualizado = now()',
+          [$dev, bin2hex($bin), $fcnt]);
+        return ['parcial', strlen($bin)];
+    }
+    $p = q("SELECT datos_hex, f_cnt, actualizado > now() - interval '10 minutes' AS reciente
+            FROM lora_fragmentos WHERE dev_eui = ?", [$dev])->fetch();
+    if (!$p) return ['no', null];
+    $seguido = ($fcnt !== null && $p['f_cnt'] !== null) ? $fcnt === (int) $p['f_cnt'] + 1 : (bool) $p['reciente'];
+    if (!$seguido) {
+        q('DELETE FROM lora_fragmentos WHERE dev_eui = ?', [$dev]); // se perdió un trozo: descartar
+        return ['no', null];
+    }
+    $buf = hex2bin($p['datos_hex']) . $bin;
+    $total = strlen($buf) >= 11 ? 11 + ord($buf[10]) + 2 : PHP_INT_MAX;
+    if (strlen($buf) >= $total) {
+        q('DELETE FROM lora_fragmentos WHERE dev_eui = ?', [$dev]);
+        return ['completa', substr($buf, 0, $total)];
+    }
+    if (strlen($buf) > 255) { q('DELETE FROM lora_fragmentos WHERE dev_eui = ?', [$dev]); return ['no', null]; }
+    q('UPDATE lora_fragmentos SET datos_hex = ?, f_cnt = ?, actualizado = now() WHERE dev_eui = ?',
+      [bin2hex($buf), $fcnt, $dev]);
+    return ['parcial', strlen($buf)];
+}
+
+/** ¿Trama 68 completa (con todo el largo declarado)? */
+function panda_completa(string $bin): bool
+{
+    return strlen($bin) >= 11 && strlen($bin) >= 11 + ord($bin[10]) + 2;
+}

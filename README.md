@@ -91,8 +91,9 @@ En ChirpStack: *Applications → (la aplicación) → Integrations → HTTP*:
   `sudo php -r '$c=require "/var/www/medidores/config/config.php"; echo $c["chirpstack_token"] ?? $c["ingest_token"], "\n";'`
 
 El medidor se identifica por su DevEUI (campo «ID de dispositivo» en la web). Solo se procesan los eventos `up`.
-Se reconocen dos fabricantes: ZYsmart y **Panda PWM-S** (tramas CJ/T188 `68 … 16`: acumulado, consumo del día,
-caudal, temperatura y fecha del medidor). Para revisar cómo se decodifican las tramas recibidas:
+Se reconocen dos fabricantes: ZYsmart y **Panda PWM-S** (tramas CJ/T188 `68 … 16`: acumulado, acumulado diario,
+caudal, temperatura y fecha del medidor). Si un Panda envía la trama partida en varios uplinks (DR bajo, 11 B
+por uplink), se reensambla por DevEUI en la tabla `lora_fragmentos`. Para revisar cómo se decodifican las tramas recibidas:
 `php scripts/probar_lora.php --log` (o `php scripts/probar_lora.php <payload_hex>`).
 La bajada por LoRaWAN aún no está implementada: los comandos para estos medidores quedan en estado *error*.
 
