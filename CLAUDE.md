@@ -54,7 +54,8 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
 - LoRaWAN (DN25): mismo protocolo sin ID de 8 B ni RSSI/SNR. Trama real (fPort 10, 25 B):
   `02 03000015082620 00000000 50c30000 c700 00 20 6301 d80a 00` → nº 20260815000003, 0,000 m³,
   recarga 50 m³, ? , válvula abierta, alarma 0x20, 3,55 V, ?, ?.
-- Variante LoRa sin el campo `?` de 2 B tras la recarga (8E20843201064F85, nº 20250707000001, 23 B):
+- Variante LoRa sin el campo `?` de 2 B tras la recarga: medidor **del cliente**, versión anterior de Zhongyi
+  (8E20843201064F85, nº 20250707000001, 23 B):
   `02 01000007072520 21000000 50c30000 00 20 7d01 f60a 00` → 0,033 m³, abierta, 0x20, 3,81 V, 28,06 °C.
   El último u16 (2776/2778/2806) se muestra como temperatura ×100 (por confirmar).
 - Bajada (manual): 02 FID consulta; 04 55/99 FID válvula abrir/cerrar; 05 flujo; 06 ciclo; 0E hora.
