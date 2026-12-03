@@ -47,6 +47,8 @@ function procesar_reporte(array $r): array
 
         q('UPDATE medidores SET ultima_conexion = now(), ultima_ip = ?, ultimo_dato = ?::jsonb WHERE id = ?',
           [$r['desde'] ?? null, json_encode($snap, JSON_UNESCAPED_UNICODE), $m['id']]);
+        // Cualquier trama demuestra que hay comunicación.
+        q("UPDATE alarmas SET fin = now() WHERE medidor_id = ? AND codigo = 'sin_comunicacion' AND fin IS NULL", [$m['id']]);
 
         if ($evento === 'lectura' && $m['activo']) {
             guardar_lectura($m['id'], $r, $datos);
@@ -118,7 +120,8 @@ function guardar_lectura(int $mid, array $r, array $datos): void
 function sincronizar_alarmas(int $mid, array $activas): void
 {
     $activas = array_values(array_unique(array_map('strval', $activas)));
-    $abiertas = q('SELECT codigo FROM alarmas WHERE medidor_id = ? AND fin IS NULL', [$mid])
+    // 'sin_comunicacion' no la informa el medidor: la gestiona revisar_comunicacion().
+    $abiertas = q("SELECT codigo FROM alarmas WHERE medidor_id = ? AND fin IS NULL AND codigo <> 'sin_comunicacion'", [$mid])
         ->fetchAll(PDO::FETCH_COLUMN);
     foreach (array_diff($activas, $abiertas) as $c) {
         q('INSERT INTO alarmas (medidor_id, codigo) VALUES (?, ?)', [$mid, $c]);

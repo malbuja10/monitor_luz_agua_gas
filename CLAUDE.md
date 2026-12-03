@@ -13,6 +13,9 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
 - Instalar/actualizar: `sudo bash deploy/instalar.sh --receptores` (idempotente; se detiene ante conflictos).
 - `src/ingesta.php` es la única puerta de entrada de datos: los receptores Node hacen POST a
   `public/api/ingest.php` (localhost + token) y reciben los comandos en cola en la respuesta.
+- Alarma `sin_comunicacion`: `revisar_comunicacion()` (cron cada 5 min, `/etc/cron.d/medidores`) la abre cuando un
+  medidor activo que ya reportó supera `minutos_sin_comunicacion` (propio del medidor, o el predeterminado de
+  config.php = 120; 0 = sin alarma); inicio = último reporte. La ingesta la cierra con cualquier trama.
 - Acciones de comando genéricas: `conectar` (abrir válvula / reconectar relé), `cortar`, `consultar`, `ciclo`.
   Cada receptor traduce la acción a la trama de su protocolo.
 

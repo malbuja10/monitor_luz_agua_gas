@@ -22,6 +22,10 @@ return [
     // (los medidores de agua reportan cada ~10 s)
     'intervalo_historico_seg' => 300,
 
-    // Minutos sin reportar para considerar un medidor "sin conexión".
+    // Minutos sin reportar para considerar un medidor "sin conexión" (si no tiene un umbral propio).
     'minutos_offline' => 30,
+
+    // Minutos sin reportar para abrir la alarma "Sin comunicación" (scripts/revisar_comunicacion.php, cada 5 min
+    // por cron). Cada medidor puede tener su propio valor en Editar (0 = sin alarma).
+    'minutos_sin_comunicacion' => 120,
 ];

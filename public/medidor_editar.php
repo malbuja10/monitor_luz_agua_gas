@@ -7,7 +7,7 @@ $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 $m = $id ? q('SELECT * FROM medidores WHERE id = ?', [$id])->fetch() : null;
 if ($id && !$m) { http_response_code(404); exit('Medidor no encontrado.'); }
 $m ??= ['tipo' => 'agua', 'numero' => '', 'dispositivo_id' => '', 'nombre' => '', 'ubicacion' => '',
-        'comunicacion' => '', 'modelo' => '', 'tiene_corte' => false, 'activo' => true];
+        'comunicacion' => '', 'modelo' => '', 'tiene_corte' => false, 'activo' => true, 'minutos_sin_comunicacion' => null];
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -28,18 +28,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'modelo'         => trim((string) ($_POST['modelo'] ?? '')),
         'tiene_corte'    => isset($_POST['tiene_corte']) ? 'true' : 'false',
         'activo'         => isset($_POST['activo']) ? 'true' : 'false',
+        'minutos_sin_comunicacion' => trim((string) ($_POST['minutos_sin_comunicacion'] ?? '')),
     ];
+    if ($f['minutos_sin_comunicacion'] === '') $f['minutos_sin_comunicacion'] = null;
     if (!isset(TIPOS[$f['tipo']]) || $f['numero'] === '') {
         $error = 'Tipo y número de medidor son obligatorios.';
+    } elseif ($f['minutos_sin_comunicacion'] !== null && !ctype_digit($f['minutos_sin_comunicacion'])) {
+        $error = 'Los minutos sin comunicación deben ser un número entero (0 = sin alarma) o quedar vacíos.';
+        $m = array_merge($m, $f, ['tiene_corte' => $f['tiene_corte'] === 'true', 'activo' => $f['activo'] === 'true']);
     } else {
         try {
             if ($id) {
                 q('UPDATE medidores SET tipo=?, numero=?, dispositivo_id=?, nombre=?, ubicacion=?, comunicacion=?,
-                   modelo=?, tiene_corte=?, activo=? WHERE id=?', [...array_values($f), $id]);
+                   modelo=?, tiene_corte=?, activo=?, minutos_sin_comunicacion=? WHERE id=?', [...array_values($f), $id]);
                 auditar('medidor_editar', $f['numero']);
             } else {
                 $id = (int) q('INSERT INTO medidores (tipo, numero, dispositivo_id, nombre, ubicacion, comunicacion,
-                               modelo, tiene_corte, activo) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id',
+                               modelo, tiene_corte, activo, minutos_sin_comunicacion) VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id',
                               array_values($f))->fetchColumn();
                 auditar('medidor_crear', $f['numero']);
             }
@@ -71,6 +76,12 @@ cabecera($id ? 'Editar medidor' : 'Nuevo medidor', 'medidores.php');
     <div class="campo"><label>Modelo</label><input name="modelo" value="<?= h($m['modelo']) ?>"></div>
   </div>
   <div class="campo"><label><input type="checkbox" name="tiene_corte" <?= $m['tiene_corte'] ? 'checked' : '' ?>> Tiene válvula / relé controlable</label></div>
+  <div class="campo"><label for="msc">Alarma «Sin comunicación» tras (minutos sin reportar)</label>
+    <input id="msc" name="minutos_sin_comunicacion" type="number" min="0" step="1" style="max-width:160px"
+           value="<?= h((string) ($m['minutos_sin_comunicacion'] ?? '')) ?>"
+           placeholder="<?= (int) config('minutos_sin_comunicacion', 120) ?>">
+    <small class="quien">Vacío = predeterminado (<?= (int) config('minutos_sin_comunicacion', 120) ?> min) · 0 = sin alarma.
+      Use un valor mayor que el intervalo de reporte del medidor.</small></div>
   <div class="campo"><label><input type="checkbox" name="activo" <?= $m['activo'] ? 'checked' : '' ?>> Activo (se muestra en el panel y guarda historial)</label></div>
   <button type="submit">Guardar</button>
   <a class="btn sec" href="<?= $id ? 'medidor.php?id=' . $id : 'medidores.php' ?>">Cancelar</a>

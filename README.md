@@ -139,5 +139,11 @@ Solo desde `ingest_ips` (localhost) y con la cabecera `X-Ingest-Token`.
 Un comando pasa por `pendiente` → `enviado` (cuando el medidor reporta) → `confirmado` (ACK con el mismo FID,
 o el medidor reporta el estado de válvula/relé pedido) o `error`.
 
+**Alarma «Sin comunicación»:** `scripts/revisar_comunicacion.php` (cron cada 5 min, lo instala el script en
+`/etc/cron.d/medidores`) la abre cuando un medidor activo lleva más de *N* minutos sin reportar y se cierra sola
+cuando vuelve a reportar. *N* se configura por medidor en *Editar* (vacío = `minutos_sin_comunicacion` de
+`config.php`, 120 min; 0 = sin alarma); conviene que sea mayor que el intervalo de reporte del medidor.
+El indicador «En línea» usa el mismo umbral propio si existe.
+
 El historial guarda como máximo una lectura cada `intervalo_historico_seg` (300 s por defecto) por medidor,
 salvo que cambie el acumulado, la válvula o las alarmas. El último dato siempre se ve en tiempo real.

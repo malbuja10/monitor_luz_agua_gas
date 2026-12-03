@@ -10,12 +10,12 @@ $medidores = q("SELECT m.*, (SELECT json_agg(codigo) FROM alarmas a WHERE a.medi
                 FROM medidores m WHERE m.activo AND (? = '' OR m.tipo = ?)
                 ORDER BY m.tipo, m.nombre, m.numero", [$tipo, $tipo])->fetchAll();
 
-$todos = q('SELECT tipo, ultima_conexion FROM medidores WHERE activo')->fetchAll();
+$todos = q('SELECT tipo, ultima_conexion, minutos_sin_comunicacion FROM medidores WHERE activo')->fetchAll();
 $resumen = ['total' => count($todos), 'linea' => 0];
 foreach (TIPOS as $t => $_) $resumen[$t] = 0;
 foreach ($todos as $m) {
     $resumen[$m['tipo']]++;
-    if (en_linea($m['ultima_conexion'])) $resumen['linea']++;
+    if (en_linea($m['ultima_conexion'], $m['minutos_sin_comunicacion'])) $resumen['linea']++;
 }
 $nAlarmas = (int) q('SELECT count(*) FROM alarmas a JOIN medidores m ON m.id = a.medidor_id WHERE a.fin IS NULL AND m.activo')->fetchColumn();
 
@@ -23,7 +23,7 @@ cabecera('Panel', 'index.php');
 ?>
 <div class="resumen">
   <div class="panel"><div class="cifra"><?= $resumen['total'] ?></div><div class="etq">Medidores activos</div></div>
-  <div class="panel"><div class="cifra"><?= $resumen['linea'] ?></div><div class="etq">En línea (últimos <?= (int) config('minutos_offline', 30) ?> min)</div></div>
+  <div class="panel"><div class="cifra"><?= $resumen['linea'] ?></div><div class="etq">En línea</div></div>
   <div class="panel"><div class="cifra"><?= $resumen['energia'] ?> · <?= $resumen['agua'] ?> · <?= $resumen['gas'] ?></div><div class="etq">Energía · Agua · Gas</div></div>
   <a class="panel" href="alarmas.php"><div class="cifra" style="color:<?= $nAlarmas ? 'var(--mal)' : 'inherit' ?>"><?= $nAlarmas ?></div><div class="etq">Alarmas activas</div></a>
 </div>
@@ -52,7 +52,7 @@ cabecera('Panel', 'index.php');
         <div class="nombre"><?= h($m['nombre'] ?: $m['numero']) ?></div>
         <div class="num"><?= h(TIPOS[$m['tipo']]) ?> · <?= h($m['numero']) ?></div>
       </div>
-      <?= chip_estado($m['ultima_conexion']) ?>
+      <?= chip_estado($m['ultima_conexion'], $m['minutos_sin_comunicacion']) ?>
     </div>
     <div class="lectura"><?= fmt_num($d['valor'] ?? null, $m['tipo'] === 'energia' ? 2 : 3) ?>
       <small><?= UNIDADES[$m['tipo']] ?></small></div>

@@ -60,9 +60,9 @@ function pie(array $scripts = []): void
 <?php
 }
 
-function chip_estado(?string $ts): string
+function chip_estado(?string $ts, ?int $minutos = null): string
 {
-    return en_linea($ts)
+    return en_linea($ts, $minutos)
         ? '<span class="chip ok">● En línea</span>'
         : '<span class="chip apagado">● Sin conexión</span>';
 }

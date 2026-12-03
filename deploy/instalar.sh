@@ -252,6 +252,22 @@ COD="$(curl -s --noproxy "*" --max-time 8 "${CURL_LOCAL[@]}" -o /dev/null -w '%{
 [ "$COD" = "200" ] && ok "${URL_SITIO}login.php responde 200 (desde el servidor)" \
   || aviso "login.php respondió $COD. Revise /var/log/apache2/medidores_error.log"
 
+# ---------------------------------------------------------------- tareas periódicas (cron)
+paso "Tareas periódicas"
+CRON=/etc/cron.d/medidores
+if [ -f "$CRON" ] && ! grep -q "medidores-zhongyi" "$CRON"; then
+  aviso "$CRON existe y no es de esta plataforma: no se modifica (la alarma «Sin comunicación» no se revisará)."
+else
+  cat > "$CRON" <<EOF
+# medidores-zhongyi — creado por deploy/instalar.sh
+# Alarma «Sin comunicación»: revisa cada 5 min los medidores que superaron su tiempo sin reportar.
+*/5 * * * * www-data $(command -v php) $APP/scripts/revisar_comunicacion.php >/dev/null 2>&1
+EOF
+  chmod 644 "$CRON"
+  sudo -u www-data php "$APP/scripts/revisar_comunicacion.php" -v | sed 's/^/   /' || aviso "revisar_comunicacion.php falló"
+  ok "Cron: $CRON (cada 5 min)"
+fi
+
 # ---------------------------------------------------------------- receptores (pm2)
 # Devuelve "cwd␞args (separados por \x1f)␞FORWARD_DOWNLINK␞WATER_DOWNLINK_ID" del proceso pm2 (␞ = \x1e).
 info_pm2() {

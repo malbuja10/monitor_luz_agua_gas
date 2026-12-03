@@ -91,9 +91,36 @@ function hace(?string $ts): string
     return 'hace ' . intdiv($s, 86400) . ' d';
 }
 
-function en_linea(?string $ts): bool
+/** En línea si reportó dentro del umbral propio del medidor (si lo tiene) o de 'minutos_offline'. */
+function en_linea(?string $ts, ?int $minutos = null): bool
 {
-    return $ts && (time() - strtotime($ts)) < config('minutos_offline', 30) * 60;
+    $min = $minutos ?: (int) config('minutos_offline', 30);
+    return $ts && (time() - strtotime($ts)) < $min * 60;
+}
+
+/** Minutos sin reportar para la alarma 'sin_comunicacion' de un medidor (0 = desactivada). */
+function umbral_sin_comunicacion(?int $propio): int
+{
+    return $propio ?? (int) config('minutos_sin_comunicacion', 120);
+}
+
+/** Abre la alarma 'sin_comunicacion' de los medidores que superaron su umbral y cierra las que ya no aplican. */
+function revisar_comunicacion(): array
+{
+    $def = (int) config('minutos_sin_comunicacion', 120);
+    $abiertas = q("INSERT INTO alarmas (medidor_id, codigo, inicio)
+        SELECT m.id, 'sin_comunicacion', m.ultima_conexion FROM medidores m
+        WHERE m.activo AND m.ultima_conexion IS NOT NULL AND COALESCE(m.minutos_sin_comunicacion, ?) > 0
+          AND m.ultima_conexion < now() - make_interval(mins => COALESCE(m.minutos_sin_comunicacion, ?))
+          AND NOT EXISTS (SELECT 1 FROM alarmas a WHERE a.medidor_id = m.id AND a.codigo = 'sin_comunicacion' AND a.fin IS NULL)
+        RETURNING medidor_id", [$def, $def])->fetchAll(PDO::FETCH_COLUMN);
+    // Cerrar si el medidor volvió a reportar, se desactivó o se le quitó/amplió el umbral.
+    $cerradas = q("UPDATE alarmas a SET fin = now() FROM medidores m
+        WHERE a.medidor_id = m.id AND a.codigo = 'sin_comunicacion' AND a.fin IS NULL
+          AND (NOT m.activo OR COALESCE(m.minutos_sin_comunicacion, ?) = 0
+               OR m.ultima_conexion >= now() - make_interval(mins => COALESCE(m.minutos_sin_comunicacion, ?)))
+        RETURNING a.medidor_id", [$def, $def])->fetchAll(PDO::FETCH_COLUMN);
+    return ['abiertas' => $abiertas, 'cerradas' => $cerradas];
 }
 
 const NOMBRES_ALARMA = [
@@ -107,6 +134,7 @@ const NOMBRES_ALARMA = [
     'falla_rele'                => 'Falla de relé',
     'tapa_abierta'              => 'Tapa abierta',
     'corriente_inversa'         => 'Corriente inversa',
+    'sin_comunicacion'          => 'Sin comunicación',
     'sobreflujo'                => 'Sobreflujo (por confirmar)',
     'tuberia_vacia'             => 'Tubería vacía',
     'fuera_de_rango'            => 'Caudal fuera de rango',

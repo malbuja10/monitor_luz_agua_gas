@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS medidores (
   creado          timestamptz  NOT NULL DEFAULT now()
 );
 
+-- Minutos sin reportar para abrir la alarma 'sin_comunicacion' (NULL = predeterminado de config.php, 0 = sin alarma).
+ALTER TABLE medidores ADD COLUMN IF NOT EXISTS minutos_sin_comunicacion integer
+  CHECK (minutos_sin_comunicacion IS NULL OR minutos_sin_comunicacion >= 0);
+
 -- Lecturas históricas. 'valor' es el acumulado del totalizador
 -- (kWh para energía, m³ para agua y gas). El resto va en 'datos'.
 CREATE TABLE IF NOT EXISTS lecturas (

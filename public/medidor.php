@@ -43,7 +43,7 @@ cabecera($m['nombre'] ?: $m['numero']);
       <?= $m['activo'] ? '' : ' · <strong>INACTIVO</strong>' ?></div>
   </div>
   <div class="chips">
-    <?= chip_estado($m['ultima_conexion']) ?>
+    <?= chip_estado($m['ultima_conexion'], $m['minutos_sin_comunicacion']) ?>
     <?php if (puede('admin')): ?><a class="btn sec" href="medidor_editar.php?id=<?= $id ?>">Editar</a><?php endif; ?>
   </div>
 </div>
