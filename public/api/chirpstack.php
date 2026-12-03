@@ -83,7 +83,8 @@ $r['datos']['f_cnt'] = $in['fCnt'] ?? null;
 try {
     $res = procesar_reporte($r);
     // Completar modelo y comunicación de los medidores dados de alta solos (no pisa lo editado a mano).
-    q("UPDATE medidores SET modelo = CASE WHEN modelo = '' THEN ? ELSE modelo END,
+    // Solo con una lectura reconocida: una trama desconocida no dice de qué fabricante es.
+    if (($r['evento'] ?? '') === 'lectura') q("UPDATE medidores SET modelo = CASE WHEN modelo = '' THEN ? ELSE modelo END,
               comunicacion = CASE WHEN comunicacion = '' THEN 'LoRaWAN' ELSE comunicacion END
        WHERE id = ?", [$panda ? 'Panda PWM-S' : 'ZYsmart', $res['medidor_id']]);
     // La bajada por LoRaWAN (cola de ChirpStack) aún no está implementada: no dejar comandos "enviados" sin enviar.
