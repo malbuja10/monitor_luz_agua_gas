@@ -57,6 +57,21 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
 - Bajada (manual): 02 FID consulta; 04 55/99 FID válvula abrir/cerrar; 05 flujo; 06 ciclo; 0E hora.
   Implementado en `tramaBajada()`; `WATER_DOWNLINK_ID=1` antepone el ID de 8 B.
 
+## Medidores de GLP ZY-WL-V (little-endian, protocolo ZYMSG V3.3.0)
+| Medidor (nº en la web) | Comunicación | ID |
+|---|---|---|
+| GLP-20260815000001 | 4G | IMEI 860628083735420 |
+| GLP-20260815000002 | WiFi | F42D0402930050B (en trama F42D0402930050B0) |
+
+- Sus TNO de fábrica (20260815000001/2) coinciden con los del agua: en la web llevan prefijo `GLP-` y se identifican
+  por ID. La ingesta solo vincula por nº a un medidor del mismo tipo.
+- Llegan al mismo UDP 10091 que el agua (`zy-water-udp.js`); la lectura 02 se distingue por el largo del argumento
+  (agua 21 B, GLP 33 B, más si trae GPS). Las demás tramas usan el tipo aprendido de la última lectura de ese ID.
+- Lectura (43 B): ID 8 | 02 | nº 14 B ASCII | acumulado 4 (0,001 m³) | comprado 4 | temperatura i16 (0,01 °C) |
+  presión u16 (0,01 kPa) | estado 1 | alarma 1 | sin uso 1 | batería 2 (0,01 V) | RSSI i8 | SNR | FID.
+- Ejemplo: `F42D0402930050B0 02 3230323630383135303030303032 00000000 00000000 CA07 6E1C 00 01 00 5102 D2 00 00`
+  → 0 m³, 19,94 °C, 72,78 kPa, válvula abierta, alarma 0x01, 5,93 V, −46 dBm.
+
 ## Pendientes
 - Confirmar con Zhongyi: si la bajada de agua lleva prefijo IMEI+0 y si el medidor espera ACK
   (reporta cada ~10 s, posible reenvío por falta de respuesta).
@@ -64,7 +79,8 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
 - Energía: en banco solo llega L3 (probable Err-002); bits de alarma/estado; escala de potencia.
   Mientras `estado_hex`/`alarma_hex` no estén descifrados, la web no los interpreta: el estado del relé mostrado
   es el del último comando de corte confirmado, y no se generan alarmas de energía.
-- Gas: sin medidores ni protocolo todavía (el tipo ya existe en la BD y en la web).
+- GLP: alarma 0x01 (bit 0 = sobreflujo según tabla) aparece en banco con saldo 0: confirmar significado real;
+  el resto de bits se muestran como «Alarma GLP bit N». Bajada (válvula) sin confirmar: `tiene_corte = false`.
 - LoRaWAN (agua DN25): recepción hecha vía integración HTTP de ChirpStack (`public/api/chirpstack.php`,
   decodificador `src/agua_lora.php`). Falta la bajada (cola de ChirpStack) y confirmar los campos
   `campo_15_u16` (0x00C7=199) y `campo_21_u16` (0x0AD8=2776, ¿temperatura ×100?).

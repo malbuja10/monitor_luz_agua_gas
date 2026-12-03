@@ -107,10 +107,12 @@ const NOMBRES_ALARMA = [
     'falla_rele'                => 'Falla de relé',
     'tapa_abierta'              => 'Tapa abierta',
     'corriente_inversa'         => 'Corriente inversa',
+    'sobreflujo'                => 'Sobreflujo (por confirmar)',
 ];
 
 function nombre_alarma(string $c): string
 {
+    if (preg_match('/^alarma_gas_bit(\d)$/', $c, $mm)) return 'Alarma GLP bit ' . $mm[1];
     return NOMBRES_ALARMA[$c] ?? $c;
 }
 

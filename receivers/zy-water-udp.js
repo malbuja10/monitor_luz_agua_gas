@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-// Receptor UDP para medidores de agua ultrasónicos ZYsmart (WiFi / 4G directo)
+// Receptor UDP para medidores ultrasónicos ZYsmart de agua y de GLP (WiFi / 4G directo)
 // Uso: node zy-water-udp.js [puerto=10091] [archivo_log=zy-water.jsonl]
-// Protocolo (manual "Ultrasonic water meter Class Function"):
+// Protocolo (manual "Ultrasonic water meter Class Function" / ZYMSG V3.3.0 para GLP):
 //   [ID 8 bytes = IMEI+'0'] [CMD 1] [ARG n] [FID 1]   -- little-endian
+// La lectura (CMD 02) se distingue por el largo del argumento:
+//   agua: 21 B (nº medidor 7 B binario)
+//   GLP:  33 B (nº medidor 14 B ASCII, + temperatura y presión; más largo si trae GPS)
 //
 // Además de registrar en el .jsonl, envía cada trama al sitio web (ver ingest-client.js) y,
 // cuando el medidor reporta, le transmite los comandos que haya en cola (válvula / consulta).
@@ -34,6 +37,13 @@ function decodeStatus(s) {
 function decodeAlarm(a) {
   return ALARMS.filter(([bit]) => a & (1 << bit)).map(([, n]) => n);
 }
+// GLP: según la tabla del protocolo ZYMSG el bit 0 es sobreflujo (pendiente confirmar con Zhongyi:
+// en banco aparece con saldo 0, podría ser alarma de prepago). Los demás bits se informan por número.
+function decodeAlarmGas(a) {
+  const out = [];
+  for (let bit = 0; bit < 8; bit++) if (a & (1 << bit)) out.push(bit === 0 ? 'sobreflujo' : `alarma_gas_bit${bit}`);
+  return out;
+}
 
 function decode(buf) {
   if (buf.length < 10) return { error: 'trama corta' };
@@ -46,10 +56,26 @@ function decode(buf) {
   const out = { imei, cmd: cmd.toString(16).padStart(2, '0'), fid, activo: fid === 0 };
 
   switch (cmd) {
-    case 0x02: // PAFDS: lectura + estado (ultrasónico: 21 bytes de argumento)
-      if (arg.length >= 21) {
+    case 0x02: // PAFDS: lectura + estado
+      if (arg.length >= 33) { // GLP ZY-WL-V
         Object.assign(out, {
-          tipo: 'lectura',
+          tipo: 'lectura', medidor_tipo: 'gas',
+          medidor: arg.subarray(0, 14).toString('ascii').replace(/[^\x20-\x7e]/g, '').trim(),
+          acumulado_m3: u32(arg, 14) / 1000,
+          comprado_m3: u32(arg, 18) / 1000,
+          temperatura_c: arg.readInt16LE(22) / 100,
+          presion_kpa: u16(arg, 24) / 100,
+          estado: decodeStatus(arg[26]),
+          alarma_hex: arg[27].toString(16).padStart(2, '0').toUpperCase(),
+          alarmas: decodeAlarmGas(arg[27]),
+          bateria_v: u16(arg, 29) / 100,
+          rssi: arg.readInt8(31),
+          snr: arg.readInt8(32),
+        });
+        if (arg.length > 33) out.extra_hex = arg.subarray(33).toString('hex'); // p. ej. GPS
+      } else if (arg.length >= 21) { // agua ultrasónico
+        Object.assign(out, {
+          tipo: 'lectura', medidor_tipo: 'agua',
           medidor: meterNo(arg.subarray(0, 7)),
           acumulado_m3: u32(arg, 7) / 1000,
           recarga_m3: u32(arg, 11) / 1000,
@@ -75,10 +101,16 @@ function decode(buf) {
   return out;
 }
 
+// Tipo de cada dispositivo, aprendido de sus lecturas (las demás tramas no permiten distinguir agua de GLP).
+const tipoPorId = new Map();
+
 /** Convierte la trama decodificada al reporte normalizado que espera api/ingest.php. */
 function aReporte(d, hex, desde) {
-  const r = { tipo: 'agua', dispositivo_id: d.imei, desde, raw: hex, evento: 'otro', datos: { ...d } };
+  if (d.medidor_tipo) tipoPorId.set(d.imei, d.medidor_tipo);
+  const tipo = d.medidor_tipo || tipoPorId.get(d.imei) || 'agua';
+  const r = { tipo, dispositivo_id: d.imei, desde, raw: hex, evento: 'otro', datos: { ...d } };
   delete r.datos.imei;
+  delete r.datos.medidor_tipo;
   const alarmas = (est, al) => {
     const a = [...(al || [])];
     if (est?.bateria_baja && !a.includes('bateria_baja')) a.push('bateria_baja');
@@ -136,7 +168,7 @@ if (require.main === module) {
     const tramas = comandos.map((c) => ({ c, t: tramaBajada(c, hex.slice(0, 16)) }));
     await informarEnvios(tramas.map(({ c, t }) => (t
       ? { id: c.id, fid: t.fid, trama_hex: t.buf.toString('hex').toUpperCase() }
-      : { id: c.id, error: `acción ${c.accion} no soportada en agua` })));
+      : { id: c.id, error: `acción ${c.accion} no soportada en agua/GLP` })));
     const errores = [];
     for (const { c, t } of tramas) {
       if (!t) continue;

@@ -54,6 +54,8 @@ cabecera($m['nombre'] ?: $m['numero']);
     <dl class="datos">
       <dt>Acumulado</dt><dd><strong><?= fmt_num($d['valor'] ?? null, $dec) ?> <?= $unidad ?></strong></dd>
       <?php if (isset($d['corte'])): ?><dt><?= $m['tipo'] === 'energia' ? 'Relé' : 'Válvula' ?></dt><dd><?= chip_corte($d['corte']) ?></dd><?php endif; ?>
+      <?php if (isset($d['datos']['temperatura_c'])): ?><dt>Temperatura</dt><dd><?= fmt_num($d['datos']['temperatura_c'], 2) ?> °C</dd><?php endif; ?>
+      <?php if (isset($d['datos']['presion_kpa'])): ?><dt>Presión</dt><dd><?= fmt_num($d['datos']['presion_kpa'], 2) ?> kPa</dd><?php endif; ?>
       <?php if (isset($d['bateria_v'])): ?><dt>Batería</dt><dd><?= fmt_num($d['bateria_v'], 2) ?> V</dd><?php endif; ?>
       <?php if (isset($d['rssi'])): ?><dt>RSSI</dt><dd><?= (int) $d['rssi'] ?></dd><?php endif; ?>
       <dt>Último reporte</dt><dd><?= fmt_fecha($m['ultima_conexion']) ?> (<?= h(hace($m['ultima_conexion'])) ?>)</dd>

@@ -81,8 +81,9 @@ function obtener_o_crear_medidor(string $tipo, string $dev, ?string $numero): ar
     $m = q('SELECT id, activo, ultimo_dato FROM medidores WHERE dispositivo_id = ?', [$dev])->fetch();
     if ($m) return $m;
     if ($numero) {
-        $m = q('SELECT id, activo, ultimo_dato, dispositivo_id FROM medidores WHERE numero = ?', [$numero])->fetch();
-        if ($m && $m['dispositivo_id'] === null) {
+        // Solo se vincula a un medidor del mismo tipo (los TNO de GLP y agua del mismo pedido coinciden).
+        $m = q('SELECT id, activo, ultimo_dato, dispositivo_id, tipo FROM medidores WHERE numero = ?', [$numero])->fetch();
+        if ($m && $m['dispositivo_id'] === null && $m['tipo'] === $tipo) {
             q('UPDATE medidores SET dispositivo_id = ? WHERE id = ?', [$dev, $m['id']]);
             return $m;
         }

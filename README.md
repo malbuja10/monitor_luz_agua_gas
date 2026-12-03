@@ -16,7 +16,7 @@ medidor ──UDP/TCP──► receivers/*.js ──HTTP local──► public/a
 | `public/` | DocumentRoot de Apache: páginas, `api/` (`ingest.php` receptores, `chirpstack.php` LoRaWAN), `assets/` (Chart.js 4.4.1 incluido en `assets/vendor`) |
 | `src/` | `bootstrap.php` (config, BD, utilidades), `auth.php` (sesión, roles, CSRF), `layout.php`, `ingesta.php` |
 | `sql/` | `schema.sql` (tablas), `seed.sql` (medidores de prueba) |
-| `receivers/` | `zy-receiver.js` (energía, TCP), `zy-water-udp.js` (agua, UDP), `ingest-client.js` (cliente para enviar al sitio) |
+| `receivers/` | `zy-receiver.js` (energía, TCP), `zy-water-udp.js` (agua y GLP, UDP), `ingest-client.js` (cliente para enviar al sitio) |
 | `scripts/crear_usuario.php` | crea o restablece usuarios desde la consola |
 | `deploy/instalar.sh`, `deploy/apache-medidores.conf` | instalador y VirtualHost (puerto 8450) |
 
@@ -92,7 +92,10 @@ En ChirpStack: *Applications → (la aplicación) → Integrations → HTTP*:
 El medidor se identifica por su DevEUI (campo «ID de dispositivo» en la web). Solo se procesan los eventos `up`.
 La bajada por LoRaWAN aún no está implementada: los comandos para estos medidores quedan en estado *error*.
 
-### Receptor de agua con ingesta
+### Receptor de agua y GLP con ingesta
+`zy-water-udp.js` recibe también los medidores de GLP ZY-WL-V (misma trama base; la lectura de GLP tiene 33 B de
+argumento, con temperatura y presión, que se muestran en el panel). Se dan de alta con nº `GLP-<TNO>` porque su
+TNO de fábrica coincide con el de los medidores de agua del mismo pedido.
 Reemplaza al `zy-water-udp.js` actual (mismo decodificador, mismo `.jsonl`, más ingesta y cola de comandos):
 ```bash
 pm2 delete zy-water-udp

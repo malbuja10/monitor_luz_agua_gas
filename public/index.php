@@ -62,6 +62,8 @@ cabecera('Panel', 'index.php');
     </div>
     <div class="meta">
       <span>⟳ <?= h(hace($m['ultima_conexion'])) ?></span>
+      <?php if (isset($d['datos']['temperatura_c'])): ?><span>🌡 <?= fmt_num($d['datos']['temperatura_c'], 1) ?> °C</span><?php endif; ?>
+      <?php if (isset($d['datos']['presion_kpa'])): ?><span>⏲ <?= fmt_num($d['datos']['presion_kpa'], 2) ?> kPa</span><?php endif; ?>
       <?php if (isset($d['bateria_v'])): ?><span>🔋 <?= fmt_num($d['bateria_v'], 2) ?> V</span><?php endif; ?>
       <?php if (isset($d['rssi'])): ?><span>📶 <?= (int) $d['rssi'] ?></span><?php endif; ?>
       <?php if ($m['ubicacion']): ?><span>📍 <?= h($m['ubicacion']) ?></span><?php endif; ?>
