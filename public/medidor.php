@@ -54,6 +54,8 @@ cabecera($m['nombre'] ?: $m['numero']);
     <dl class="datos">
       <dt>Acumulado</dt><dd><strong><?= fmt_num($d['valor'] ?? null, $dec) ?> <?= $unidad ?></strong></dd>
       <?php if (isset($d['corte'])): ?><dt><?= $m['tipo'] === 'energia' ? 'Relé' : 'Válvula' ?></dt><dd><?= chip_corte($d['corte']) ?></dd><?php endif; ?>
+      <?php if (isset($d['datos']['caudal_m3h'])): ?><dt>Caudal</dt><dd><?= fmt_num($d['datos']['caudal_m3h'], 4) ?> m³/h</dd><?php endif; ?>
+      <?php if (isset($d['datos']['acumulado_dia_m3'])): ?><dt>Consumo del día</dt><dd><?= fmt_num($d['datos']['acumulado_dia_m3'], 3) ?> m³</dd><?php endif; ?>
       <?php if (isset($d['datos']['temperatura_c'])): ?><dt>Temperatura</dt><dd><?= fmt_num($d['datos']['temperatura_c'], 2) ?> °C</dd><?php endif; ?>
       <?php if (isset($d['datos']['presion_kpa'])): ?><dt>Presión</dt><dd><?= fmt_num($d['datos']['presion_kpa'], 2) ?> kPa</dd><?php endif; ?>
       <?php if (isset($d['bateria_v'])): ?><dt>Batería</dt><dd><?= fmt_num($d['bateria_v'], 2) ?> V</dd><?php endif; ?>

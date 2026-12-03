@@ -57,6 +57,19 @@ Sitio web de monitoreo (energía, agua, gas) + receptores Node de los medidores 
 - Bajada (manual): 02 FID consulta; 04 55/99 FID válvula abrir/cerrar; 05 flujo; 06 ciclo; 0E hora.
   Implementado en `tramaBajada()`; `WATER_DOWNLINK_ID=1` antepone el ID de 8 B.
 
+## Medidores de agua Panda PWM-S (LoRaWAN, del cliente, en ChirpStack)
+- DevEUI conocidos: E0EDE717030F001D, FF24000000007ADC (dados de alta solos por la integración de ChirpStack).
+- `chirpstack.php` usa `src/agua_panda.php` si el payload empieza en 68 y trae DI 90 12; si no, el decodificador ZYsmart.
+- Trama CJ/T188 (manual, anexo): 68 | 10 | dirección 7 B | 81 | largo | 90 12 00 | acumulado (unidad + 4 B BCD LE) |
+  acumulado del día | flujo inverso | caudal 35 + 4 B BCD (0,0001 m³/h) | temperatura 3 B BCD (0,01 °C) |
+  fecha 7 B BCD (ss mm hh DD MM AAAA) | alarma | reserva 2 | CS (suma mod 256) | 16. Unidad 2C=0,01 2D=0,1 2E=1 m³.
+- Ejemplo del manual: `6810000000000000008124 9012002C601300002C000000002C00000000355635370004360030301611111920000000 B8 16`
+  → 13,60 m³, 37,3556 m³/h, 36,04 °C, 2019-11-11 16:30:30. Sin checksum válido no se guarda como lectura.
+- Sin batería en la trama. Alarma: se supone bit n-1 = falla n del menú [E] (batería, tubería vacía, flujo inverso,
+  fuera de rango, temperatura, EE, sensor entrada, sensor salida): **confirmar con trama real**.
+- Válvula (bajada, no implementada): `6810AAAAAAAAAAAAAA0404A01700 55|99 CS 16`.
+- Probar tramas: `php scripts/probar_lora.php <hex>` o `--log` (lee las registradas en medidores_error.log).
+
 ## Medidores de GLP ZY-WL-V (little-endian, protocolo ZYMSG V3.3.0)
 | Medidor (nº en la web) | Comunicación | ID |
 |---|---|---|

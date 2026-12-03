@@ -108,6 +108,11 @@ const NOMBRES_ALARMA = [
     'tapa_abierta'              => 'Tapa abierta',
     'corriente_inversa'         => 'Corriente inversa',
     'sobreflujo'                => 'Sobreflujo (por confirmar)',
+    'tuberia_vacia'             => 'Tubería vacía',
+    'fuera_de_rango'            => 'Caudal fuera de rango',
+    'falla_memoria'             => 'Falla de memoria EE',
+    'falla_sensor_entrada'      => 'Falla sensor de entrada',
+    'falla_sensor_salida'       => 'Falla sensor de salida',
 ];
 
 function nombre_alarma(string $c): string

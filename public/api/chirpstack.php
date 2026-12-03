@@ -1,5 +1,6 @@
 <?php
-// Integración HTTP de ChirpStack (v4 y v3) para los medidores LoRaWAN.
+// Integración HTTP de ChirpStack (v4 y v3) para los medidores LoRaWAN de agua:
+// ZYsmart (src/agua_lora.php) y Panda PWM-S (src/agua_panda.php, tramas 68 ... 16).
 // En ChirpStack: Aplicación -> Integrations -> HTTP
 //   Payload encoding: JSON
 //   Event endpoint URL: https://dev.minkafab.com:8450/api/chirpstack.php
@@ -9,6 +10,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../src/bootstrap.php';
 require __DIR__ . '/../../src/ingesta.php';
 require __DIR__ . '/../../src/agua_lora.php';
+require __DIR__ . '/../../src/agua_panda.php';
 
 // Cada llamada deja una línea en el registro de errores del sitio (medidores_error.log) para diagnóstico.
 function cs_log(string $msg): void
@@ -55,7 +57,8 @@ if (!$dev || $data === false || $data === '') {
     json_out(['ok' => true, 'ignorado' => 'sin devEui o sin datos']);
 }
 
-$r = decodificar_agua_lora($data);
+$panda = es_trama_panda($data);
+$r = $panda ? decodificar_panda($data) : decodificar_agua_lora($data);
 if ($r === null) json_out(['ok' => true, 'ignorado' => 'payload vacío']);
 
 // Mejor señal entre las pasarelas que recibieron la trama.
@@ -79,6 +82,10 @@ $r['datos']['f_cnt'] = $in['fCnt'] ?? null;
 
 try {
     $res = procesar_reporte($r);
+    // Completar modelo y comunicación de los medidores dados de alta solos (no pisa lo editado a mano).
+    q("UPDATE medidores SET modelo = CASE WHEN modelo = '' THEN ? ELSE modelo END,
+              comunicacion = CASE WHEN comunicacion = '' THEN 'LoRaWAN' ELSE comunicacion END
+       WHERE id = ?", [$panda ? 'Panda PWM-S' : 'ZYsmart', $res['medidor_id']]);
     // La bajada por LoRaWAN (cola de ChirpStack) aún no está implementada: no dejar comandos "enviados" sin enviar.
     foreach ($res['comandos'] as $c) {
         registrar_envio(['id' => $c['id'], 'error' => 'bajada LoRaWAN aún no implementada']);
